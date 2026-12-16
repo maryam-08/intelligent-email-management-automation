@@ -1,0 +1,203 @@
+{
+  "name": "02 - Daily Email Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "52db8e51-8a69-4846-8815-2e898e426224",
+      "name": "Every Day at 8 AM"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Intelligent Email Assistant - Email Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Email Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b6538f30-65bf-4ab1-8cf7-60b00c53e9cd",
+      "name": "Get Yesterday's Emails"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst now = new Date();\n\nconst tunisDate = new Date(\n  now.toLocaleString('en-US', { timeZone: 'Africa/Tunis' })\n);\n\ntunisDate.setDate(tunisDate.getDate() - 1);\n\nconst year = tunisDate.getFullYear();\nconst month = String(tunisDate.getMonth() + 1).padStart(2, '0');\nconst day = String(tunisDate.getDate()).padStart(2, '0');\n\nconst yesterday = `${year}-${month}-${day}`;\n\nconst rows = $input.all();\n\nconst filtered = rows.filter(item => {\n  const emailDate = new Date(item.json.Date);\n\n  const emailTunisDate = emailDate.toLocaleDateString('en-CA', {\n    timeZone: 'Africa/Tunis'\n  });\n\n  return emailTunisDate === yesterday;\n});\n\nreturn filtered;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "e2364efd-b513-4886-b218-6756fcbf1f6d",
+      "name": "Filter Yesterday's Emails"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nYou are an intelligent email assistant preparing a daily email digest.\n\nAnalyze the emails below and create a concise, useful daily summary.\n\nInstructions:\n- Put urgent emails first.\n- Group emails by category.\n- Highlight important deadlines, exam updates, administrative requests, and internship opportunities.\n- Mention emails that require a reply.\n- Ignore spam and newsletters unless they contain important information.\n- Do not invent information.\n- If there are no urgent emails, explicitly say so.\n- Use clear headings and bullet points.\n\nEmails:\n{{ JSON.stringify($json.emails) }}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        864,
+        0
+      ],
+      "id": "ba7d8a4e-1529-4a09-a5de-a3bdb9b2cb48",
+      "name": "Summarize Daily Emails"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        864,
+        240
+      ],
+      "id": "9fe59851-4371-46f4-9933-209769bb11ed",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst emails = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      emails: emails\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "2526e490-cdef-441e-aa63-8f13388f2726",
+      "name": "Prepare Digest Input"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_TEST_EMAIL@gmail.com",
+        "subject": "=Daily Email Digest - {{ $now.setZone('Africa/Tunis').toFormat('dd MMM yyyy') }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1216,
+        0
+      ],
+      "id": "1e2a98df-6b47-41e3-86cd-183384af9dbe",
+      "name": "Send Daily Digest"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Day at 8 AM": {
+      "main": [
+        [
+          {
+            "node": "Get Yesterday's Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Yesterday's Emails": {
+      "main": [
+        [
+          {
+            "node": "Filter Yesterday's Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Yesterday's Emails": {
+      "main": [
+        [
+          {
+            "node": "Prepare Digest Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize Daily Emails",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Digest Input": {
+      "main": [
+        [
+          {
+            "node": "Summarize Daily Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Daily Emails": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}
